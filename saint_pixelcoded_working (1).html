@@ -43,12 +43,177 @@ body::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='chalk' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.018 0.015' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.35' intercept='-0.18'/%3E%3CfeFuncG type='linear' slope='1.35' intercept='-0.18'/%3E%3CfeFuncB type='linear' slope='1.4' intercept='-0.14'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23chalk)'/%3E%3C/svg%3E");
 }
 #art { position: relative; z-index: 1; display: block; width: min(100%, 900px); height: auto; background: #f4ead2; box-shadow: 0 18px 55px rgba(48,38,20,.18); }
-#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; opacity: 1; transition: opacity 0.42s ease; }
+#snow.is-off { opacity: 0; }
+#side-controls {
+  position: fixed;
+  right: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.control-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.control-btn {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(8, 12, 46, 0.62);
+  color: #f4ead2;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 26px rgba(1, 2, 18, 0.42);
+  transition: transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, opacity 0.22s ease;
+}
+.control-btn:hover {
+  transform: scale(1.05);
+  background: rgba(18, 24, 68, 0.78);
+  box-shadow: 0 10px 30px rgba(1, 2, 18, 0.54);
+}
+.control-btn:active {
+  transform: scale(0.96);
+}
+.control-btn:focus-visible {
+  outline: 1.5px solid rgba(244, 234, 210, 0.72);
+  outline-offset: 4px;
+}
+.audio-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.audio-ring-track {
+  fill: none;
+  stroke: rgba(244, 234, 210, 0.18);
+  stroke-width: 1.5;
+}
+.audio-ring-progress {
+  fill: none;
+  stroke: rgba(244, 234, 210, 0.78);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 157.08;
+  stroke-dashoffset: 157.08;
+  transition: stroke-dashoffset 0.2s linear;
+}
+.audio-icon {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  fill: #f4ead2;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.audio-icon-play { transform: translateX(1px); }
+#audio-toggle .audio-icon-pause { display: none; }
+#audio-toggle.is-playing .audio-icon-play { display: none; }
+#audio-toggle.is-playing .audio-icon-pause { display: block; }
+#snow-toggle {
+  border: 1.5px solid rgba(244, 234, 210, 0.22);
+}
+#snow-toggle.is-active {
+  border-color: rgba(244, 234, 210, 0.68);
+  box-shadow: 0 8px 26px rgba(1, 2, 18, 0.42), 0 0 18px rgba(244, 234, 210, 0.12);
+}
+.snow-icon {
+  width: 21px;
+  height: 21px;
+  stroke: #f4ead2;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  transition: opacity 0.22s ease, transform 0.35s ease;
+}
+#snow-toggle:not(.is-active) .snow-icon {
+  opacity: 0.48;
+}
+#snow-toggle.is-active:hover .snow-icon {
+  transform: rotate(30deg);
+}
+.snow-slash {
+  stroke: rgba(244, 234, 210, 0.85);
+  stroke-width: 1.7;
+  transition: opacity 0.2s ease;
+}
+#snow-toggle.is-active .snow-slash {
+  opacity: 0;
+}
+.control-label {
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(244, 234, 210, 0.68);
+  user-select: none;
+  pointer-events: none;
+}
+@media (max-width: 1080px) {
+  #side-controls {
+    top: auto;
+    right: 18px;
+    bottom: 18px;
+    transform: none;
+    gap: 14px;
+  }
+  .control-btn {
+    width: 48px;
+    height: 48px;
+  }
+}
 </style>
 </head>
 <body>
 <canvas id="art" width="1254" height="1254" aria-label="SAINT — pointillist Santa portrait"></canvas>
 <canvas id="snow" aria-hidden="true"></canvas>
+<audio id="bg-audio" src="saint-audio.mp3" loop preload="metadata"></audio>
+<div id="side-controls">
+  <div id="audio-control" class="control-group">
+    <button id="audio-toggle" class="control-btn" type="button" aria-label="Play audio" aria-pressed="false" title="Play audio (Space)">
+      <svg class="audio-ring" viewBox="0 0 56 56" aria-hidden="true">
+        <circle class="audio-ring-track" cx="28" cy="28" r="25"></circle>
+        <circle class="audio-ring-progress" cx="28" cy="28" r="25"></circle>
+      </svg>
+      <svg class="audio-icon audio-icon-play" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M7.5 5.2v13.6a.9.9 0 0 0 1.38.76l10.6-6.8a.9.9 0 0 0 0-1.52l-10.6-6.8a.9.9 0 0 0-1.38.76z"></path>
+      </svg>
+      <svg class="audio-icon audio-icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="6.5" y="5" width="3.8" height="14" rx="1.2"></rect>
+        <rect x="13.7" y="5" width="3.8" height="14" rx="1.2"></rect>
+      </svg>
+    </button>
+    <span id="audio-label" class="control-label" aria-hidden="true">Play</span>
+  </div>
+  <div id="snow-control" class="control-group">
+    <button id="snow-toggle" class="control-btn is-active" type="button" aria-label="Stop snow" aria-pressed="true" title="Stop snow">
+      <svg class="snow-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <line x1="12" y1="3" x2="12" y2="21"></line>
+        <line x1="4.2" y1="7.5" x2="19.8" y2="16.5"></line>
+        <line x1="19.8" y1="7.5" x2="4.2" y2="16.5"></line>
+        <polyline points="9.6 5.4 12 7.4 14.4 5.4"></polyline>
+        <polyline points="9.6 18.6 12 16.6 14.4 18.6"></polyline>
+        <line class="snow-slash" x1="4.5" y1="19.5" x2="19.5" y2="4.5"></line>
+      </svg>
+    </button>
+    <span id="snow-label" class="control-label" aria-hidden="true">Snow</span>
+  </div>
+</div>
 <script>
 "use strict";
 const width = 1254, height = 1254;
@@ -612,74 +777,134 @@ context.putImageData(new ImageData(pixels, width, height), 0, 0);
   };
 
   const softSprite = makeSprite([
-    [0, "rgba(255, 254, 250, 1)"],
-    [0.42, "rgba(255, 253, 246, 0.9)"],
-    [0.74, "rgba(255, 251, 242, 0.3)"],
-    [1, "rgba(255, 251, 242, 0)"]
+    [0, "rgba(255, 255, 255, 1)"],
+    [0.58, "rgba(255, 255, 253, 0.96)"],
+    [0.84, "rgba(255, 253, 248, 0.42)"],
+    [1, "rgba(255, 253, 248, 0)"]
   ]);
 
   const bokehSprite = makeSprite([
-    [0, "rgba(255, 254, 250, 0.88)"],
-    [0.48, "rgba(255, 252, 245, 0.54)"],
-    [0.8, "rgba(255, 251, 242, 0.16)"],
-    [1, "rgba(255, 251, 242, 0)"]
+    [0, "rgba(255, 255, 255, 0.96)"],
+    [0.58, "rgba(255, 254, 250, 0.66)"],
+    [0.86, "rgba(255, 253, 248, 0.22)"],
+    [1, "rgba(255, 253, 248, 0)"]
   ]);
 
+  // Pre-rendered irregular snow clump sprites for varied organic chunks
+  const makeClumpSprite = (lobes) => {
+    const size = 64;
+    const off = document.createElement("canvas");
+    off.width = size;
+    off.height = size;
+    const g = off.getContext("2d");
+    for (const [cx, cy, r, a] of lobes) {
+      const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      grad.addColorStop(0, `rgba(255, 255, 255, ${a})`);
+      grad.addColorStop(0.62, `rgba(255, 255, 253, ${a * 0.9})`);
+      grad.addColorStop(1, "rgba(255, 253, 248, 0)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    return off;
+  };
+
+  const clumpSprites = [
+    makeClumpSprite([
+      [28, 30, 18, 0.96],
+      [40, 26, 14, 0.88],
+      [33, 40, 13, 0.82]
+    ]),
+    makeClumpSprite([
+      [32, 28, 17, 0.95],
+      [22, 37, 13, 0.84],
+      [41, 38, 14, 0.86],
+      [31, 41, 11, 0.78]
+    ]),
+    makeClumpSprite([
+      [26, 26, 14, 0.9],
+      [38, 33, 18, 0.95],
+      [25, 39, 12, 0.8]
+    ])
+  ];
+
+  const snowToggle = document.getElementById("snow-toggle");
   let viewW = 0;
   let viewH = 0;
   let flakes = [];
   let rafId = null;
+  let fadeOutTimer = null;
   let lastTime = 0;
   let elapsed = 0;
+  let userOverrodeMotion = false;
+  let snowEnabled = !reducedMotion.matches;
 
   const rand = (min, max) => min + Math.random() * (max - min);
 
   const createFlake = (randomY = true) => {
     const roll = Math.random();
-    // Three restrained depth tiers: pinpoint distant, soft mid, delicate bokeh near
-    if (roll < 0.5) {
+    // Four varied depth tiers: fine dust, soft mid flakes, tumbling clumps, lush bokeh puffs
+    if (roll < 0.3) {
       return {
         tier: 0,
         x: Math.random() * viewW,
-        y: randomY ? Math.random() * viewH : -rand(4, 24),
-        r: rand(1.0, 1.8),
-        vy: rand(11, 20),
-        swayAmp: rand(5, 14),
+        y: randomY ? Math.random() * viewH : -rand(6, 28),
+        r: rand(1.2, 2.3),
+        vy: rand(14, 26),
+        swayAmp: rand(6, 16),
         swayFreq: rand(0.28, 0.58),
         phase: rand(0, Math.PI * 2),
-        alpha: rand(0.62, 0.88),
-        windFactor: rand(0.25, 0.45)
+        alpha: rand(0.72, 0.96),
+        windFactor: rand(0.25, 0.48)
       };
     }
-    if (roll < 0.85) {
+    if (roll < 0.68) {
       return {
         tier: 1,
         x: Math.random() * viewW,
-        y: randomY ? Math.random() * viewH : -rand(8, 36),
-        r: rand(2.2, 4.0),
-        vy: rand(20, 34),
-        swayAmp: rand(10, 24),
-        swayFreq: rand(0.24, 0.48),
+        y: randomY ? Math.random() * viewH : -rand(10, 40),
+        r: rand(3.0, 5.8),
+        vy: rand(24, 42),
+        swayAmp: rand(12, 26),
+        swayFreq: rand(0.22, 0.46),
         phase: rand(0, Math.PI * 2),
-        alpha: rand(0.68, 0.92),
-        windFactor: rand(0.55, 0.85)
+        alpha: rand(0.82, 1.0),
+        windFactor: rand(0.55, 0.88)
+      };
+    }
+    if (roll < 0.9) {
+      return {
+        tier: 2,
+        spriteIdx: Math.floor(Math.random() * clumpSprites.length),
+        x: Math.random() * viewW,
+        y: randomY ? Math.random() * viewH : -rand(14, 48),
+        r: rand(6.2, 11.0),
+        vy: rand(34, 56),
+        swayAmp: rand(14, 30),
+        swayFreq: rand(0.2, 0.4),
+        phase: rand(0, Math.PI * 2),
+        rot: rand(0, Math.PI * 2),
+        vRot: rand(-0.65, 0.65),
+        alpha: rand(0.8, 1.0),
+        windFactor: rand(0.75, 1.08)
       };
     }
     return {
-      tier: 2,
+      tier: 3,
       x: Math.random() * viewW,
-      y: randomY ? Math.random() * viewH : -rand(16, 48),
-      r: rand(5.2, 9.2),
-      vy: rand(28, 44),
-      swayAmp: rand(14, 30),
-      swayFreq: rand(0.18, 0.34),
+      y: randomY ? Math.random() * viewH : -rand(20, 56),
+      r: rand(10.5, 17.0),
+      vy: rand(42, 66),
+      swayAmp: rand(16, 34),
+      swayFreq: rand(0.16, 0.32),
       phase: rand(0, Math.PI * 2),
-      alpha: rand(0.24, 0.38),
-      windFactor: rand(0.85, 1.15)
+      alpha: rand(0.38, 0.56),
+      windFactor: rand(0.9, 1.25)
     };
   };
 
-  const targetCount = () => Math.round(Math.min(96, Math.max(42, (viewW * viewH) / 18500)));
+  const targetCount = () => Math.round(Math.min(195, Math.max(85, (viewW * viewH) / 9200)));
 
   const resize = () => {
     const prevW = viewW;
@@ -715,10 +940,18 @@ context.putImageData(new ImageData(pixels, width, height), 0, 0);
       const f = flakes[i];
       ctx.globalAlpha = f.alpha;
       if (f.tier === 0) {
-        ctx.fillStyle = "#fffdf6";
+        ctx.fillStyle = "#fffffd";
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
+      } else if (f.tier === 2) {
+        const sprite = clumpSprites[f.spriteIdx];
+        const d = f.r * 2;
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot);
+        ctx.drawImage(sprite, -f.r, -f.r, d, d);
+        ctx.restore();
       } else {
         const sprite = f.tier === 1 ? softSprite : bokehSprite;
         const d = f.r * 2;
@@ -734,15 +967,16 @@ context.putImageData(new ImageData(pixels, width, height), 0, 0);
     lastTime = now;
     elapsed += dt;
 
-    // Whisper-gentle shifting breeze
-    const breeze = Math.sin(elapsed * 0.16) * 11 + Math.sin(elapsed * 0.065) * 6;
-    const pad = 28;
+    // Gentle shifting breeze with varied chunk drift
+    const breeze = Math.sin(elapsed * 0.16) * 14 + Math.sin(elapsed * 0.065) * 7;
+    const pad = 34;
 
     for (let i = 0; i < flakes.length; i++) {
       const f = flakes[i];
       const sway = Math.sin(elapsed * f.swayFreq + f.phase) * f.swayAmp;
       f.x += (breeze * f.windFactor + sway * 0.35) * dt;
       f.y += f.vy * dt;
+      if (f.tier === 2) f.rot += f.vRot * dt;
 
       if (f.y > viewH + pad) {
         flakes[i] = createFlake(false);
@@ -757,7 +991,7 @@ context.putImageData(new ImageData(pixels, width, height), 0, 0);
     rafId = window.requestAnimationFrame(step);
   };
 
-  const stop = () => {
+  const stopLoop = () => {
     if (rafId !== null) {
       window.cancelAnimationFrame(rafId);
       rafId = null;
@@ -765,35 +999,235 @@ context.putImageData(new ImageData(pixels, width, height), 0, 0);
     lastTime = 0;
   };
 
+  const syncButton = () => {
+    if (!snowToggle) return;
+    snowToggle.classList.toggle("is-active", snowEnabled);
+    snowToggle.setAttribute("aria-pressed", String(snowEnabled));
+    snowToggle.setAttribute("aria-label", snowEnabled ? "Stop snow" : "Start snow");
+    snowToggle.title = snowEnabled ? "Stop snow" : "Start snow";
+  };
+
   const start = () => {
-    stop();
-    if (reducedMotion.matches) {
-      draw();
+    if (fadeOutTimer !== null) {
+      window.clearTimeout(fadeOutTimer);
+      fadeOutTimer = null;
+    }
+    stopLoop();
+    syncButton();
+    if (!snowEnabled) {
+      snowCanvas.classList.add("is-off");
       return;
     }
+    snowCanvas.classList.remove("is-off");
+    draw();
     if (!document.hidden) {
       rafId = window.requestAnimationFrame(step);
     }
   };
 
+  const setSnowEnabled = (next) => {
+    snowEnabled = next;
+    syncButton();
+    if (fadeOutTimer !== null) {
+      window.clearTimeout(fadeOutTimer);
+      fadeOutTimer = null;
+    }
+    if (snowEnabled) {
+      snowCanvas.classList.remove("is-off");
+      draw();
+      if (!document.hidden && rafId === null) {
+        lastTime = 0;
+        rafId = window.requestAnimationFrame(step);
+      }
+    } else {
+      snowCanvas.classList.add("is-off");
+      fadeOutTimer = window.setTimeout(() => {
+        fadeOutTimer = null;
+        if (!snowEnabled) stopLoop();
+      }, 440);
+    }
+  };
+
+  if (snowToggle) {
+    snowToggle.addEventListener("click", () => {
+      userOverrodeMotion = true;
+      setSnowEnabled(!snowEnabled);
+    });
+  }
+
   window.addEventListener("resize", () => {
     resize();
-    if (reducedMotion.matches || document.hidden) draw();
+    if (snowEnabled) draw();
   }, { passive: true });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stop();
-    else start();
+    if (document.hidden) stopLoop();
+    else if (snowEnabled) start();
   });
 
+  const onMotionChange = () => {
+    if (!userOverrodeMotion) {
+      setSnowEnabled(!reducedMotion.matches);
+    }
+  };
   if (reducedMotion.addEventListener) {
-    reducedMotion.addEventListener("change", start);
+    reducedMotion.addEventListener("change", onMotionChange);
   } else if (reducedMotion.addListener) {
-    reducedMotion.addListener(start);
+    reducedMotion.addListener(onMotionChange);
   }
 
   resize();
   start();
+})();
+</script>
+<script>
+"use strict";
+(() => {
+  const audio = document.getElementById("bg-audio");
+  const toggleBtn = document.getElementById("audio-toggle");
+  const label = document.getElementById("audio-label");
+  const progressCircle = toggleBtn && toggleBtn.querySelector(".audio-ring-progress");
+  if (!audio || !toggleBtn || !label || !progressCircle) return;
+
+  const CIRCUMFERENCE = 2 * Math.PI * 25;
+  const TARGET_VOLUME = 0.85;
+  let fadeRaf = null;
+  let fadeToken = 0;
+  let isFadingOut = false;
+
+  audio.volume = TARGET_VOLUME;
+
+  const cancelFade = () => {
+    fadeToken += 1;
+    if (fadeRaf !== null) {
+      window.cancelAnimationFrame(fadeRaf);
+      fadeRaf = null;
+    }
+    isFadingOut = false;
+  };
+
+  const setUIState = (playing) => {
+    toggleBtn.classList.toggle("is-playing", playing);
+    toggleBtn.setAttribute("aria-pressed", String(playing));
+    toggleBtn.setAttribute("aria-label", playing ? "Pause audio" : "Play audio");
+    toggleBtn.title = playing ? "Pause audio (Space)" : "Play audio (Space)";
+    label.textContent = playing ? "Pause" : "Play";
+  };
+
+  const updateProgress = () => {
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+      progressCircle.style.strokeDashoffset = String(CIRCUMFERENCE);
+      return;
+    }
+    const ratio = Math.min(1, Math.max(0, audio.currentTime / audio.duration));
+    progressCircle.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - ratio));
+  };
+
+  const fadeTo = (target, durationMs, onDone) => {
+    cancelFade();
+    const token = fadeToken;
+    const startVol = audio.volume;
+    const startTime = performance.now();
+
+    const tick = (now) => {
+      if (token !== fadeToken) return;
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const eased = t * (2 - t);
+      audio.volume = Math.min(1, Math.max(0, startVol + (target - startVol) * eased));
+      if (t < 1) {
+        fadeRaf = window.requestAnimationFrame(tick);
+      } else {
+        fadeRaf = null;
+        if (onDone) onDone();
+      }
+    };
+    fadeRaf = window.requestAnimationFrame(tick);
+  };
+
+  const playAudio = () => {
+    const resuming = !audio.paused && isFadingOut;
+    cancelFade();
+    if (!resuming) {
+      audio.volume = 0;
+    }
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise.then(() => {
+        setUIState(true);
+        fadeTo(TARGET_VOLUME, 320);
+      }).catch(() => {
+        audio.volume = TARGET_VOLUME;
+        setUIState(false);
+      });
+    } else {
+      setUIState(true);
+      fadeTo(TARGET_VOLUME, 320);
+    }
+  };
+
+  const pauseAudio = () => {
+    if (audio.paused) {
+      cancelFade();
+      setUIState(false);
+      return;
+    }
+    setUIState(false);
+    fadeTo(0, 240, () => {
+      isFadingOut = false;
+      audio.pause();
+      audio.volume = TARGET_VOLUME;
+    });
+    isFadingOut = true;
+  };
+
+  const toggleAudio = () => {
+    if (audio.paused || isFadingOut) {
+      playAudio();
+    } else {
+      pauseAudio();
+    }
+  };
+
+  toggleBtn.addEventListener("click", toggleAudio);
+
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "Space" || event.repeat) return;
+    const tag = event.target && event.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target === toggleBtn) return;
+    event.preventDefault();
+    toggleAudio();
+  });
+
+  audio.addEventListener("play", () => {
+    if (!isFadingOut) setUIState(true);
+  });
+  audio.addEventListener("pause", () => {
+    if (!isFadingOut) setUIState(false);
+  });
+  audio.addEventListener("ended", () => {
+    cancelFade();
+    setUIState(false);
+    updateProgress();
+  });
+  audio.addEventListener("timeupdate", updateProgress);
+  audio.addEventListener("loadedmetadata", updateProgress);
+  audio.addEventListener("error", () => {
+    cancelFade();
+    setUIState(false);
+    label.textContent = "Error";
+    toggleBtn.title = "Audio failed to load";
+    toggleBtn.setAttribute("aria-label", "Audio failed to load");
+  });
+
+  // Gently attempt autoplay; if blocked by the browser, stay ready for click.
+  const initialPlay = audio.play();
+  if (initialPlay && typeof initialPlay.catch === "function") {
+    initialPlay.then(() => {
+      setUIState(true);
+    }).catch(() => {
+      setUIState(false);
+    });
+  }
 })();
 </script>
 </body>
