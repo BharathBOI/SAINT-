@@ -7,12 +7,48 @@
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-body { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #eee3c9; }
-canvas { display: block; width: min(100%, 900px); height: auto; background: #f4ead2; box-shadow: 0 18px 55px rgba(48,38,20,.18); }
+body {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background-color: #02042d;
+  background-image:
+    radial-gradient(ellipse 88% 78% at 50% 42%, rgba(56, 66, 112, 0.24) 0%, rgba(18, 24, 58, 0.1) 56%, rgba(1, 2, 16, 0.36) 100%),
+    radial-gradient(circle at 20% 18%, rgba(84, 94, 140, 0.1), transparent 52%),
+    radial-gradient(circle at 82% 84%, rgba(66, 76, 118, 0.11), transparent 56%);
+}
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+body::before {
+  opacity: 0.095;
+  mix-blend-mode: screen;
+  background-repeat: repeat;
+  background-size: 220px 220px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='tooth' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.2' intercept='-0.1'/%3E%3CfeFuncG type='linear' slope='1.2' intercept='-0.1'/%3E%3CfeFuncB type='linear' slope='1.25' intercept='-0.08'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23tooth)'/%3E%3C/svg%3E");
+}
+body::after {
+  opacity: 0.06;
+  mix-blend-mode: screen;
+  background-repeat: repeat;
+  background-size: 520px 520px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='chalk' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.018 0.015' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.35' intercept='-0.18'/%3E%3CfeFuncG type='linear' slope='1.35' intercept='-0.18'/%3E%3CfeFuncB type='linear' slope='1.4' intercept='-0.14'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23chalk)'/%3E%3C/svg%3E");
+}
+#art { position: relative; z-index: 1; display: block; width: min(100%, 900px); height: auto; background: #f4ead2; box-shadow: 0 18px 55px rgba(48,38,20,.18); }
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 </style>
 </head>
 <body>
 <canvas id="art" width="1254" height="1254" aria-label="SAINT — pointillist Santa portrait"></canvas>
+<canvas id="snow" aria-hidden="true"></canvas>
 <script>
 "use strict";
 const width = 1254, height = 1254;
@@ -550,6 +586,215 @@ for (let i = 0; i < binary.length; i++) pixels[i] = binary.charCodeAt(i);
 const canvas = document.getElementById("art");
 const context = canvas.getContext("2d");
 context.putImageData(new ImageData(pixels, width, height), 0, 0);
+</script>
+<script>
+"use strict";
+(() => {
+  const snowCanvas = document.getElementById("snow");
+  const ctx = snowCanvas.getContext("2d");
+  if (!ctx) return;
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  // Pre-rendered soft warm-ivory flake sprites for silky 60fps rendering
+  const makeSprite = (stops) => {
+    const size = 64;
+    const off = document.createElement("canvas");
+    off.width = size;
+    off.height = size;
+    const g = off.getContext("2d");
+    const half = size / 2;
+    const grad = g.createRadialGradient(half, half, 0, half, half, half);
+    for (const [offset, color] of stops) grad.addColorStop(offset, color);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    return off;
+  };
+
+  const softSprite = makeSprite([
+    [0, "rgba(255, 254, 250, 1)"],
+    [0.42, "rgba(255, 253, 246, 0.9)"],
+    [0.74, "rgba(255, 251, 242, 0.3)"],
+    [1, "rgba(255, 251, 242, 0)"]
+  ]);
+
+  const bokehSprite = makeSprite([
+    [0, "rgba(255, 254, 250, 0.88)"],
+    [0.48, "rgba(255, 252, 245, 0.54)"],
+    [0.8, "rgba(255, 251, 242, 0.16)"],
+    [1, "rgba(255, 251, 242, 0)"]
+  ]);
+
+  let viewW = 0;
+  let viewH = 0;
+  let flakes = [];
+  let rafId = null;
+  let lastTime = 0;
+  let elapsed = 0;
+
+  const rand = (min, max) => min + Math.random() * (max - min);
+
+  const createFlake = (randomY = true) => {
+    const roll = Math.random();
+    // Three restrained depth tiers: pinpoint distant, soft mid, delicate bokeh near
+    if (roll < 0.5) {
+      return {
+        tier: 0,
+        x: Math.random() * viewW,
+        y: randomY ? Math.random() * viewH : -rand(4, 24),
+        r: rand(1.0, 1.8),
+        vy: rand(11, 20),
+        swayAmp: rand(5, 14),
+        swayFreq: rand(0.28, 0.58),
+        phase: rand(0, Math.PI * 2),
+        alpha: rand(0.62, 0.88),
+        windFactor: rand(0.25, 0.45)
+      };
+    }
+    if (roll < 0.85) {
+      return {
+        tier: 1,
+        x: Math.random() * viewW,
+        y: randomY ? Math.random() * viewH : -rand(8, 36),
+        r: rand(2.2, 4.0),
+        vy: rand(20, 34),
+        swayAmp: rand(10, 24),
+        swayFreq: rand(0.24, 0.48),
+        phase: rand(0, Math.PI * 2),
+        alpha: rand(0.68, 0.92),
+        windFactor: rand(0.55, 0.85)
+      };
+    }
+    return {
+      tier: 2,
+      x: Math.random() * viewW,
+      y: randomY ? Math.random() * viewH : -rand(16, 48),
+      r: rand(5.2, 9.2),
+      vy: rand(28, 44),
+      swayAmp: rand(14, 30),
+      swayFreq: rand(0.18, 0.34),
+      phase: rand(0, Math.PI * 2),
+      alpha: rand(0.24, 0.38),
+      windFactor: rand(0.85, 1.15)
+    };
+  };
+
+  const targetCount = () => Math.round(Math.min(96, Math.max(42, (viewW * viewH) / 18500)));
+
+  const resize = () => {
+    const prevW = viewW;
+    const prevH = viewH;
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    snowCanvas.width = Math.max(1, Math.floor(viewW * dpr));
+    snowCanvas.height = Math.max(1, Math.floor(viewH * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const count = targetCount();
+    if (!flakes.length) {
+      flakes = Array.from({ length: count }, () => createFlake(true));
+    } else if (prevW > 0 && prevH > 0) {
+      const sx = viewW / prevW;
+      const sy = viewH / prevH;
+      for (const f of flakes) {
+        f.x *= sx;
+        f.y *= sy;
+      }
+      if (flakes.length < count) {
+        while (flakes.length < count) flakes.push(createFlake(true));
+      } else if (flakes.length > count) {
+        flakes.length = count;
+      }
+    }
+  };
+
+  const draw = () => {
+    ctx.clearRect(0, 0, viewW, viewH);
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      ctx.globalAlpha = f.alpha;
+      if (f.tier === 0) {
+        ctx.fillStyle = "#fffdf6";
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const sprite = f.tier === 1 ? softSprite : bokehSprite;
+        const d = f.r * 2;
+        ctx.drawImage(sprite, f.x - f.r, f.y - f.r, d, d);
+      }
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  const step = (now) => {
+    if (!lastTime) lastTime = now;
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    elapsed += dt;
+
+    // Whisper-gentle shifting breeze
+    const breeze = Math.sin(elapsed * 0.16) * 11 + Math.sin(elapsed * 0.065) * 6;
+    const pad = 28;
+
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      const sway = Math.sin(elapsed * f.swayFreq + f.phase) * f.swayAmp;
+      f.x += (breeze * f.windFactor + sway * 0.35) * dt;
+      f.y += f.vy * dt;
+
+      if (f.y > viewH + pad) {
+        flakes[i] = createFlake(false);
+      } else if (f.x < -pad) {
+        f.x = viewW + pad * 0.8;
+      } else if (f.x > viewW + pad) {
+        f.x = -pad * 0.8;
+      }
+    }
+
+    draw();
+    rafId = window.requestAnimationFrame(step);
+  };
+
+  const stop = () => {
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastTime = 0;
+  };
+
+  const start = () => {
+    stop();
+    if (reducedMotion.matches) {
+      draw();
+      return;
+    }
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(step);
+    }
+  };
+
+  window.addEventListener("resize", () => {
+    resize();
+    if (reducedMotion.matches || document.hidden) draw();
+  }, { passive: true });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+    else start();
+  });
+
+  if (reducedMotion.addEventListener) {
+    reducedMotion.addEventListener("change", start);
+  } else if (reducedMotion.addListener) {
+    reducedMotion.addListener(start);
+  }
+
+  resize();
+  start();
+})();
 </script>
 </body>
 </html>
